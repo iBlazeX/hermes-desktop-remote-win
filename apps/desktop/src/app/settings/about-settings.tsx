@@ -1,7 +1,14 @@
 import { useStore } from '@nanostores/react'
 import { type ReactElement, useEffect, useState } from 'react'
 
-import { UpdateStatusCard, VersionBundleNotice, VersionHero } from '@/components/update-status'
+import { RemoteOnlyUpdateNotice } from '@/components/remote-only-update-notice'
+import {
+  UpdateStatusCard,
+  type UpdateStatusView,
+  useUpdateStatusView,
+  VersionBundleNotice,
+  VersionHero
+} from '@/components/update-status'
 import { hasVersionDetailRows, VersionDetails } from '@/components/version-details'
 import type { DesktopVersionInfo } from '@/global'
 import { useI18n } from '@/i18n'
@@ -16,6 +23,8 @@ import {
   $prestageUpdates,
   $updateStatus,
   checkBackendUpdates,
+  checkRemoteOnlyUpdate,
+  openUpdateOverlayFor,
   refreshDesktopVersion,
   refreshPrestagePreference,
   setPrestagePreference,
@@ -81,6 +90,7 @@ function AppUpdatesSettings({ includeUninstall }: AppUpdatesSettingsProps): Reac
   useEffect((): void => {
     void refreshDesktopVersion()
     void refreshPrestagePreference()
+    void checkRemoteOnlyUpdate()
 
     if (showBackend) {
       void checkBackendUpdates()
@@ -108,6 +118,7 @@ function AppUpdatesSettings({ includeUninstall }: AppUpdatesSettingsProps): Reac
             <SectionHeading icon={RefreshCw} title={t.settings.about.updates} />
             <div className="grid gap-3" id={settingElementId(SETTING_IDS.about.updates)}>
               <UpdateStatusCard target="client" version={version} />
+              <RemoteOnlyUpdateNotice />
               <UpdateChannelRow />
               <PrestageUpdatesRow />
               {/* Client and remote backend updates are independent. Only the client has release notes. */}
@@ -121,6 +132,7 @@ function AppUpdatesSettings({ includeUninstall }: AppUpdatesSettingsProps): Reac
             </div>
           </>
         )}
+        {cloudOwned.client && <RemoteOnlyUpdateNotice />}
         {version && <VersionDetails target={detailsTarget} version={version} />}
         {includeUninstall && <UninstallSection />}
       </div>

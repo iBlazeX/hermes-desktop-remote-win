@@ -403,6 +403,13 @@ export const en: Translations = {
 
   boot: enBoot.boot,
 
+  remoteOnly: {
+    updateAvailable: version =>
+      `${version} is available — this build is remote-only and does not update itself.`,
+    viewRelease: 'View release',
+    toastTitle: 'A newer official client exists'
+  },
+
   notifications: {
     region: 'Notifications',
     hide: 'Hide',

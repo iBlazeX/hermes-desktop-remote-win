@@ -447,6 +447,13 @@ export interface Translations extends NoticeTranslations, BillingTranslations {
 
   boot: BootTranslations
 
+  /** Remote-only (light) builds: the official release notice, never an install. */
+  remoteOnly: {
+    updateAvailable: (version: string) => string
+    viewRelease: string
+    toastTitle: string
+  }
+
   notifications: {
     region: string
     hide: string
