@@ -2,7 +2,13 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { setApiRequestConnection, setApiRequestProfile } from '@/api/client'
-import type { DesktopUpdatePrestagePreference, DesktopUpdateStatus, DesktopVersionInfo, HermesConnection } from '@/global'
+import type {
+  DesktopRemoteOnlyUpdateStatus,
+  DesktopUpdatePrestagePreference,
+  DesktopUpdateStatus,
+  DesktopVersionInfo,
+  HermesConnection
+} from '@/global'
 import { I18nProvider } from '@/i18n'
 import { en } from '@/i18n/en'
 import { $confirmRequest, settleConfirm } from '@/store/confirm'
@@ -67,6 +73,7 @@ vi.mock('@/store/updates', async (): Promise<Record<string, unknown>> => {
 
   return {
     $desktopVersion: atom<DesktopVersionInfo | null>(null),
+    $remoteOnlyUpdate: atom<DesktopRemoteOnlyUpdateStatus | null>(null),
     $prestageUpdates: atom<DesktopUpdatePrestagePreference | null>(null),
     $backendUpdateApply: atom<UpdateApplyState>(idle),
     $backendUpdateChecking: atom<boolean>(false),
@@ -78,6 +85,7 @@ vi.mock('@/store/updates', async (): Promise<Record<string, unknown>> => {
     $updateChecking: atom<boolean>(false),
     $updateStatus: atom<DesktopUpdateStatus | null>(null),
     checkBackendUpdates: vi.fn<() => Promise<DesktopUpdateStatus | null>>().mockResolvedValue(null),
+    checkRemoteOnlyUpdate: vi.fn<() => Promise<DesktopRemoteOnlyUpdateStatus | null>>().mockResolvedValue(null),
     checkUpdates: vi.fn<() => Promise<DesktopUpdateStatus | null>>().mockResolvedValue(null),
     refreshDesktopVersion: vi.fn<() => Promise<DesktopVersionInfo | null>>().mockResolvedValue(null),
     refreshPrestagePreference: vi.fn<() => Promise<DesktopUpdatePrestagePreference | null>>().mockResolvedValue(null),

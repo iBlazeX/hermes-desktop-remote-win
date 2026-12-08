@@ -4,8 +4,6 @@ import { type ReactElement, useEffect, useState } from 'react'
 import { RemoteOnlyUpdateNotice } from '@/components/remote-only-update-notice'
 import {
   UpdateStatusCard,
-  type UpdateStatusView,
-  useUpdateStatusView,
   VersionBundleNotice,
   VersionHero
 } from '@/components/update-status'
@@ -24,7 +22,6 @@ import {
   $updateStatus,
   checkBackendUpdates,
   checkRemoteOnlyUpdate,
-  openUpdateOverlayFor,
   refreshDesktopVersion,
   refreshPrestagePreference,
   setPrestagePreference,
@@ -193,6 +190,7 @@ function RedesignAbout({ clientOwned, includeUninstall, remote, showBackend, ver
             </SettingsCard>
           </SettingsGroup>
         )}
+        <RemoteOnlyUpdateNotice />
         {showDetails && version && (
           <SettingsDisclosure description={pages.about.detailsDesc} title={t.settings.sections.advanced}>
             <VersionDetails showVersions={false} target={detailsTarget} version={version} />
