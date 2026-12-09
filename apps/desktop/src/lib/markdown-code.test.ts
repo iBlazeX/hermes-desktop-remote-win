@@ -35,6 +35,23 @@ describe('isLikelyProseCodeBlock', () => {
   it('keeps an .env-style dump fenced', () => {
     expect(isLikelyProseCodeBlock('', ['API_KEY=abc123', 'PORT=8080', 'DEBUG=true'].join('\n'))).toBe(false)
   })
+
+  it('keeps a PowerShell script fenced (regression: rendered as flat prose)', () => {
+    const script = [
+      '$f = "$env:USERPROFILE\\.dsh\\profiles\\headless\\cordis.patch.yml"',
+      'Copy-Item $f "$f.bak3" -Force',
+      '$t = Get-Content -Raw $f',
+      "$t2 = $t -replace 'meta/muse-ember-1\\free','deepseek/deepseek-v4.1-flash'",
+      '[IO.File]::WriteAllText($f, $t2, (New-Object System.Text.UTF8Encoding($false)))',
+      '& "C:\\Users\\panza\\AppData\\Local\\Programs\\DeepSeek Harness\\resources\\runtime\\cli\\bin\\dsh.cmd" --profile headless --dump-config > "$env:TEMP\\dsh-h3.yml"',
+      'Write-Host "dump exit=$LASTEXITCODE"',
+      "Get-Content \"$env:TEMP\\dsh-h3.yml\" | Select-String -Pattern 'agent-default-model|commandcode-zdr' -Context 0,3"
+    ].join('\n')
+
+    expect(isLikelyProseCodeBlock('powershell', script)).toBe(false)
+    expect(isLikelyProseCodeBlock('ps1', script)).toBe(false)
+    expect(isLikelyProseCodeBlock('', script)).toBe(false)
+  })
 })
 
 describe('isLikelyStructuredText', () => {

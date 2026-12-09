@@ -5,12 +5,22 @@ const NON_CODE_FENCE_LANGUAGES = new Set(['', 'text', 'plain', 'plaintext', 'md'
 
 const COMMON_CODE_LANGUAGES = new Set([
   'bash',
+  'bat',
+  'batch',
   'c',
+  'cmd',
+  'console',
   'cpp',
   'css',
   'diff',
+  'dockerfile',
+  'fish',
   'go',
+  'graphql',
+  'gql',
   'html',
+  'http',
+  'ini',
   'java',
   'javascript',
   'js',
@@ -18,21 +28,28 @@ const COMMON_CODE_LANGUAGES = new Set([
   'jsx',
   'markdown',
   'md',
+  'patch',
   'php',
+  'powershell',
+  'ps1',
+  'pwsh',
   'python',
   'py',
   'ruby',
   'rust',
   'rs',
   'sh',
+  'shell',
   'sql',
   'swift',
+  'toml',
   'tsx',
   'ts',
   'typescript',
   'xml',
   'yaml',
-  'yml'
+  'yml',
+  'zsh'
 ])
 
 interface CodeSignals {
@@ -253,7 +270,15 @@ function proseLineCount(body: string): number {
 const CODE_SIGNAL_RE = [
   /(^|\s)(const|let|var|function|class|import|export|return|if|for|while|switch)\b/gim,
   /=>|==|===|!=|!==|\{|\}|;|<\/?[a-z][^>]*>/gi,
-  /^\s*(#include|SELECT|INSERT|UPDATE|DELETE|CREATE|DROP)\b/gim
+  /^\s*(#include|SELECT|INSERT|UPDATE|DELETE|CREATE|DROP)\b/gim,
+  // Shell / PowerShell scripts carry none of the signals above: a marker for
+  // `$var = …`, a Verb-Noun cmdlet, a .NET static call, or an invocation of an
+  // absolute path. Without them an untagged or `powershell`-tagged script (the
+  // tag used to be missing from COMMON_CODE_LANGUAGES) read as flat prose.
+  /^\s*\$[A-Za-z_][\w:]*\s*=/gm,
+  /^\s*[A-Z][a-z]+-[A-Z][A-Za-z]+\b/gm,
+  /\[[A-Za-z][\w.]*\]::/g,
+  /^\s*(?:&\s+)?["']?[A-Za-z]:\\/gm
 ]
 
 function codeSignalCount(body: string): number {
