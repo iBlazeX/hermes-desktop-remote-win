@@ -13303,12 +13303,17 @@ ipcMain.handle('hermes:powershell:open', () => {
   try {
     // Empty console: no -Command, no -File, no user text. `windowsHide: false`
     // is what gives the user a visible window to paste into.
+    //
+    // NOT `detached: true`: on Windows that sets DETACHED_PROCESS, and a console
+    // program launched with it never gets a console — PowerShell ran invisible
+    // and exited. Without it, Windows allocates a fresh console window for the
+    // child, which is the whole point of the button.
     const child = spawn('powershell.exe', ['-NoLogo'], {
-      detached: true,
       stdio: 'ignore',
       windowsHide: false
     })
 
+    // The console outlives this app: don't hold the event loop open for it.
     child.unref()
     rememberLog('[powershell] opened a PowerShell window')
 
