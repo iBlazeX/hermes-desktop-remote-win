@@ -5756,6 +5756,7 @@ export const esOverrides = {
     },
     tool: {
       copyCode: 'Copiar código',
+      openInPowerShell: 'Abrir en PowerShell',
       renderingImage: 'Renderizando imagen',
       copyOutput: 'Copiar salida',
       copyCommand: 'Copiar comando',

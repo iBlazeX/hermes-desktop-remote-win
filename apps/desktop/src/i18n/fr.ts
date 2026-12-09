@@ -5781,6 +5781,7 @@ export const frOverrides = {
     },
     tool: {
       copyCode: 'Copier le code',
+      openInPowerShell: 'Ouvrir dans PowerShell',
       renderingImage: "Rendu de l'image en cours",
       copyOutput: 'Copier la sortie',
       copyCommand: 'Copier la commande',

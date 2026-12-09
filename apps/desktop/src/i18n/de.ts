@@ -5774,6 +5774,7 @@ export const deOverrides = {
     },
     tool: {
       copyCode: 'Code kopieren',
+      openInPowerShell: 'In PowerShell öffnen',
       renderingImage: 'Rendert Bild',
       copyOutput: 'Ausgabe kopieren',
       copyCommand: 'Befehl kopieren',

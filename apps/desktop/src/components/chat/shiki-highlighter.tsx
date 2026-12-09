@@ -1,7 +1,7 @@
 'use client'
 
 import type { SyntaxHighlighterProps } from '@assistant-ui/react-streamdown'
-import { type FC, lazy, Suspense, useMemo, useRef, useState } from 'react'
+import { type FC, lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 
 import { hasHttpUrlHost } from '@/app/chat/composer/url-refs'
 import { referenceRe, unquoteReferenceValue } from '@/components/assistant-ui/reference-kinds'
@@ -13,10 +13,15 @@ import { ExpandableBlock } from '@/components/chat/expandable-block'
 import { highlightScope, SHIKI_THEME } from '@/components/chat/shiki-config'
 import { highlightCache, highlightCacheKey } from '@/components/chat/shiki-highlight-cache'
 import { CopyButton } from '@/components/ui/copy-button'
+import { Tip } from '@/components/ui/tooltip'
 import { useSeenOnce } from '@/hooks/use-seen-once'
 import { useI18n } from '@/i18n'
+import { writeClipboardText } from '@/lib/clipboard'
+import { triggerHaptic } from '@/lib/haptics'
 import { hostHas } from '@/lib/host-capabilities'
+import { Check, Terminal, X } from '@/lib/icons'
 import { isLikelyProseCodeBlock } from '@/lib/markdown-code'
+import { cn } from '@/lib/utils'
 
 import type { CachedShikiBlockProps } from './shiki-block'
 import { isChunkLoadError, ShikiChunkBoundary } from './shiki-chunk-boundary'
@@ -217,6 +222,88 @@ export function copyableCodeText(code: string): string {
   })
 }
 
+// One class list for both controls in the corner: the copy button and the PowerShell button are the
+// same box (20px tall, 12px icon, revealed on hover), so they cannot drift apart.
+const CODE_ACTION_CLASS =
+  'h-5 gap-0 rounded-md px-1 opacity-0 transition-opacity group-hover/code:opacity-100 focus-visible:opacity-100'
+const POWERSHELL_FEEDBACK_MS = 1_500
+
+type PowerShellStatus = 'done' | 'error' | 'idle'
+
+/** Copies the fence, then opens an empty PowerShell beside it. Renders nothing where the bridge has
+ *  no such capability (a browser tab has no local console), so the corner never grows a dead
+ *  control. The IPC handler it calls never receives the text: the clipboard is the only channel a
+ *  reply's code crosses by, which is what keeps a fence from executing itself on a click. */
+export const OpenInPowerShellButton: FC<{ className?: string; text: string }> = ({ className, text }) => {
+  const { t } = useI18n()
+  const [status, setStatus] = useState<PowerShellStatus>('idle')
+  const resetRef = useRef<number | null>(null)
+
+  useEffect(() => {
+    return () => {
+      if (resetRef.current !== null) {
+        window.clearTimeout(resetRef.current)
+      }
+    }
+  }, [])
+
+  const feedback = (next: PowerShellStatus) => {
+    if (resetRef.current !== null) {
+      window.clearTimeout(resetRef.current)
+    }
+
+    setStatus(next)
+    resetRef.current = window.setTimeout(() => {
+      setStatus('idle')
+      resetRef.current = null
+    }, POWERSHELL_FEEDBACK_MS)
+  }
+
+  const open = async () => {
+    try {
+      // Copy first: an empty console with nothing to paste helps nobody, and the text has to go
+      // through `copyableCodeText` exactly like the copy button's.
+      await writeClipboardText(copyableCodeText(text))
+      const result = await window.hermesDesktop?.openPowerShell?.()
+
+      if (!result?.ok) {
+        throw new Error(result?.error ?? 'powershell-unavailable')
+      }
+
+      triggerHaptic('selection')
+      feedback('done')
+    } catch {
+      feedback('error')
+    }
+  }
+
+  if (typeof window.hermesDesktop?.openPowerShell !== 'function') {
+    return null
+  }
+
+  const Icon = status === 'done' ? Check : status === 'error' ? X : Terminal
+  const label = t.assistant.tool.openInPowerShell
+
+  return (
+    <Tip label={label}>
+      <button
+        aria-label={label}
+        className={cn(
+          'inline-flex items-center gap-1 rounded-sm px-1.5 py-0.5 text-[0.75rem] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground',
+          className
+        )}
+        onClick={event => {
+          event.stopPropagation()
+          void open()
+        }}
+        type="button"
+      >
+        <Icon className="size-3" />
+      </button>
+    </Tip>
+  )
+}
+
 export const SyntaxHighlighter: FC<HermesSyntaxHighlighterProps> = ({
   components: { Pre },
   language,
@@ -241,14 +328,17 @@ export const SyntaxHighlighter: FC<HermesSyntaxHighlighterProps> = ({
 
   return (
     <CodeCard data-streaming={defer ? 'true' : undefined}>
-      <CopyButton
-        appearance="inline"
-        className="absolute right-4 top-1.5 z-10 h-5 gap-0 rounded-md px-1 opacity-0 transition-opacity group-hover/code:opacity-100 focus-visible:opacity-100"
-        iconClassName="size-3"
-        label={t.assistant.tool.copyCode}
-        showLabel={false}
-        text={() => copyableCodeText(content)}
-      />
+      <div className="absolute right-4 top-1.5 z-10 flex items-center gap-1">
+        <CopyButton
+          appearance="inline"
+          className={CODE_ACTION_CLASS}
+          iconClassName="size-3"
+          label={t.assistant.tool.copyCode}
+          showLabel={false}
+          text={() => copyableCodeText(content)}
+        />
+        <OpenInPowerShellButton className={CODE_ACTION_CLASS} text={content} />
+      </div>
       <CodeCardBody className="[&_pre]:px-3 [&_pre]:py-2.5">
         <ExpandableBlock>
           {/* In the browser host the fence is sized to its longest line, so

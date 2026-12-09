@@ -5115,6 +5115,7 @@ export const en: Translations = {
     },
     tool: {
       copyCode: 'Copy code',
+      openInPowerShell: 'Open in PowerShell',
       renderingImage: 'Rendering image',
       copyOutput: 'Copy output',
       copyCommand: 'Copy command',

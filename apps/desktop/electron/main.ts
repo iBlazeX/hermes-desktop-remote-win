@@ -366,12 +366,6 @@ import { linuxOzoneBackend, resolveHudWindowing } from './hud-windowing'
 import { assertLocalBackendAllowed, INSTALL_STAMP, installShape, isLightVariant } from './install-stamp'
 import type { InstallStamp } from './install-stamp'
 import { createKeepAwakeController } from './keep-awake-controller'
-import {
-  createRemoteOnlyUpdateChecker,
-  isKnownReleaseVersion,
-  REMOTE_ONLY_RELEASES_URL,
-  type RemoteOnlyUpdateStatus
-} from './remote-only-update-check'
 import { launchBuildIdentity } from './launch-build-identity'
 import { applyLaunchProfileOverride, parseLaunchProfile } from './launch-profile'
 import { createLaunchedProfileHost } from './launched-profile-host'
@@ -598,6 +592,12 @@ import {
   rosterSourceEnumerationTimeoutMs,
   withRosterEnumerationDeadline
 } from './remote-oauth-ticket'
+import {
+  createRemoteOnlyUpdateChecker,
+  isKnownReleaseVersion,
+  REMOTE_ONLY_RELEASES_URL,
+  type RemoteOnlyUpdateStatus
+} from './remote-only-update-check'
 import { createRemoteOwnerCache } from './remote-owner-cache'
 import { remoteSessionCookies } from './remote-session-cookies'
 import {
@@ -13287,6 +13287,34 @@ ipcMain.handle('hermes:window:openInTerminal', async (_event, sessionId, opts) =
     return { ok: true }
   } catch (error) {
     rememberLog(`[terminal] open in terminal failed: ${errorMessage(error)}`)
+
+    return { ok: false, error: errorMessage(error) }
+  }
+})
+// Open the user's own Windows PowerShell, and nothing else. The handler takes
+// no argument at all: the fence's text reaches the console through the
+// clipboard, so code shown in a reply can never land in argv or in a shell and
+// turn a click into execution on this machine.
+ipcMain.handle('hermes:powershell:open', () => {
+  if (process.platform !== 'win32') {
+    return { ok: false, error: 'unsupported-platform' }
+  }
+
+  try {
+    // Empty console: no -Command, no -File, no user text. `windowsHide: false`
+    // is what gives the user a visible window to paste into.
+    const child = spawn('powershell.exe', ['-NoLogo'], {
+      detached: true,
+      stdio: 'ignore',
+      windowsHide: false
+    })
+
+    child.unref()
+    rememberLog('[powershell] opened a PowerShell window')
+
+    return { ok: true }
+  } catch (error) {
+    rememberLog(`[powershell] open failed: ${errorMessage(error)}`)
 
     return { ok: false, error: errorMessage(error) }
   }

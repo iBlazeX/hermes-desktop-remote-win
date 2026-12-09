@@ -412,6 +412,8 @@ declare global {
         title?: string
       }) => Promise<{ canceled?: boolean; path?: string; saved: boolean }>
       writeClipboard: (text: string) => Promise<boolean>
+      /** Open an empty Windows PowerShell; a fence's text reaches it only through the clipboard. */
+      openPowerShell?: () => Promise<{ error?: string; ok: boolean }>
       readClipboard: () => Promise<string>
       saveGatewayFile?: (payload: {
         connectionId?: null | string

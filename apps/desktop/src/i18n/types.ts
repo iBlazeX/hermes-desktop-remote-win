@@ -4614,6 +4614,7 @@ export interface Translations extends NoticeTranslations, BillingTranslations {
     }
     tool: {
       copyCode: string
+      openInPowerShell: string
       renderingImage: string
       copyOutput: string
       copyCommand: string
