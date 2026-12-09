@@ -13301,16 +13301,18 @@ ipcMain.handle('hermes:powershell:open', () => {
   }
 
   try {
-    // Empty console: no -Command, no -File, no user text. `windowsHide: false`
-    // is what gives the user a visible window to paste into.
+    // A console program started with NUL/pipe stdio reads EOF on stdin and exits
+    // at once — `-NoExit` does not help — which is why spawning powershell.exe
+    // directly (detached or not) opened nothing. `start` gives the new console
+    // its own interactive handles, so the window stays up for the user.
     //
-    // NOT `detached: true`: on Windows that sets DETACHED_PROCESS, and a console
-    // program launched with it never gets a console — PowerShell ran invisible
-    // and exited. Without it, Windows allocates a fresh console window for the
-    // child, which is the whole point of the button.
-    const child = spawn('powershell.exe', ['-NoLogo'], {
+    // The command line is constant: no fence text, no path, no argument from the
+    // renderer ever reaches it, so nothing shown in the chat can execute here.
+    const child = spawn('cmd.exe', ['/d', '/s', '/c', 'start "" powershell.exe -NoLogo'], {
+      detached: true,
       stdio: 'ignore',
-      windowsHide: false
+      windowsHide: true,
+      windowsVerbatimArguments: true
     })
 
     // The console outlives this app: don't hold the event loop open for it.
