@@ -55,11 +55,16 @@ jobs:
           ref: remote-only
           fetch-depth: 1
 
-      - name: Read app & pnpm versions
+      - name: Read Hermes & pnpm versions
         id: meta
         shell: pwsh
         run: |
-          $appVer = (Get-Content apps/desktop/package.json | ConvertFrom-Json).version
+          $py = Get-Content pyproject.toml -Raw
+          if ($py -match '(?m)^version\s*=\s*"([^"]+)"') {
+            $appVer = $Matches[1]
+          } else {
+            $appVer = (Get-Content package.json | ConvertFrom-Json).version
+          }
           $pnpmVer = (Get-Content pm/lock.json | ConvertFrom-Json).packages.pnpm.version
           echo "app_version=$appVer" >> $env:GITHUB_OUTPUT
           echo "pnpm_version=$pnpmVer" >> $env:GITHUB_OUTPUT
@@ -86,7 +91,7 @@ jobs:
         working-directory: apps/desktop
         run: pnpm run pack
 
-      - name: Build Windows Setup .exe with Inno Setup
+      - name: Build Windows Setup .exe with Inno Setup (No Admin)
         shell: pwsh
         run: |
           $ver = "${{ steps.meta.outputs.app_version }}"
@@ -94,11 +99,13 @@ jobs:
           @"
           [Setup]
           AppName=Hermes Agent
+          AppVerName=Hermes Agent
           AppVersion=$ver
-          DefaultDirName={autopf}\Hermes Agent
+          PrivilegesRequired=lowest
+          DefaultDirName={localappdata}\Programs\Hermes Agent
           DefaultGroupName=Hermes Agent
           OutputDir=.
-          OutputBaseFilename=windows-x64-setup-$ver
+          OutputBaseFilename=hermes-desktop-win-x64
           Compression=lzma2
           SolidCompression=yes
 
@@ -114,8 +121,7 @@ jobs:
       - name: Zip unpacked app
         shell: pwsh
         run: |
-          $ver = "${{ steps.meta.outputs.app_version }}"
-          Compress-Archive -Path "apps/desktop/release/win-unpacked/*" -DestinationPath "windows-x64-$ver.zip"
+          Compress-Archive -Path "apps/desktop/release/win-unpacked/*" -DestinationPath "hermes-desktop-win-x64.zip"
 
       - name: Publish to GitHub Releases
         uses: softprops/action-gh-release@v2
@@ -123,5 +129,6 @@ jobs:
           tag_name: v${{ steps.meta.outputs.app_version }}-build.${{ github.run_number }}
           name: Hermes Desktop ${{ steps.meta.outputs.app_version }}
           files: |
-            windows-x64-setup-${{ steps.meta.outputs.app_version }}.exe
-            windows-x64-${{ steps.meta.outputs.app_version }}.zip
+            hermes-desktop-win-x64.exe
+            hermes-desktop-win-x64.zip
+
