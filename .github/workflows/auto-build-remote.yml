@@ -59,15 +59,18 @@ jobs:
         id: meta
         shell: pwsh
         run: |
-          $py = Get-Content pyproject.toml -Raw
-          if ($py -match '(?m)^version\s*=\s*"([^"]+)"') {
-            $appVer = $Matches[1]
+          $repo = "NousResearch/hermes-agent"
+          git fetch --tags "https://github.com" --quiet
+          $latestTag = git describe --tags --abbrev=0 2>$null
+          if ($latestTag) {
+            $appVer = $latestTag
           } else {
-            $appVer = (Get-Content package.json | ConvertFrom-Json).version
+            $appVer = "v" + (Get-Date -Format "yyyy.MM.dd")
           }
           $pnpmVer = (Get-Content pm/lock.json | ConvertFrom-Json).packages.pnpm.version
           echo "app_version=$appVer" >> $env:GITHUB_OUTPUT
           echo "pnpm_version=$pnpmVer" >> $env:GITHUB_OUTPUT
+
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
@@ -126,9 +129,10 @@ jobs:
       - name: Publish to GitHub Releases
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v${{ steps.meta.outputs.app_version }}-build.${{ github.run_number }}
-          name: Hermes Desktop v${{ steps.meta.outputs.app_version }}
+          tag_name: ${{ steps.meta.outputs.app_version }}-build.${{ github.run_number }}
+          name: Hermes Desktop ${{ steps.meta.outputs.app_version }}
           files: |
-            hermes-desktop-win-x64-v${{ steps.meta.outputs.app_version }}.exe
-            hermes-desktop-win-x64-v${{ steps.meta.outputs.app_version }}.zip
+
+            hermes-desktop-win-x64-${{ steps.meta.outputs.app_version }}.exe
+            hermes-desktop-win-x64-${{ steps.meta.outputs.app_version }}.zip
 
