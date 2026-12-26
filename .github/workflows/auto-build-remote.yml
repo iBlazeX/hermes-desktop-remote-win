@@ -132,7 +132,6 @@ jobs:
           tag_name: ${{ steps.meta.outputs.app_version }}-build.${{ github.run_number }}
           name: Hermes Desktop ${{ steps.meta.outputs.app_version }}
           files: |
-
             hermes-desktop-win-x64-${{ steps.meta.outputs.app_version }}.exe
             hermes-desktop-win-x64-${{ steps.meta.outputs.app_version }}.zip
 
