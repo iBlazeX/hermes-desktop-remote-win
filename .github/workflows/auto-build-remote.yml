@@ -127,8 +127,8 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.meta.outputs.app_version }}-build.${{ github.run_number }}
-          name: Hermes Desktop ${{ steps.meta.outputs.app_version }}
+          name: Hermes Desktop v${{ steps.meta.outputs.app_version }}
           files: |
-            hermes-desktop-win-x64.exe
-            hermes-desktop-win-x64.zip
+            hermes-desktop-win-x64-v${{ steps.meta.outputs.app_version }}.exe
+            hermes-desktop-win-x64-v${{ steps.meta.outputs.app_version }}.zip
 
