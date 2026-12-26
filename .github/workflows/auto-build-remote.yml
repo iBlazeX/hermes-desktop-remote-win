@@ -42,7 +42,9 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Download Electron runtime binary
+        working-directory: apps/desktop
         run: node node_modules/electron/install.js
+
 
       - name: Pack remote-only desktop app
         working-directory: apps/desktop
