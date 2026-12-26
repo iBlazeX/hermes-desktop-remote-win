@@ -1,0 +1,46 @@
+name: Build Remote Desktop
+
+on:
+  push:
+    branches: [remote-only]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+        with:
+          ref: remote-only
+          fetch-depth: 1
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Pack remote-only desktop app
+        working-directory: apps/desktop
+        run: pnpm run pack
+
+      - name: Zip unpacked app
+        shell: pwsh
+        run: Compress-Archive -Path "apps/desktop/release/win-unpacked/*" -DestinationPath "Hermes-Desktop-Remote-Win.zip"
+
+      - name: Publish to GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Remote Desktop Build #${{ github.run_number }}
+          files: Hermes-Desktop-Remote-Win.zip
