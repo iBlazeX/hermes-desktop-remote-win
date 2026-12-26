@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   # Job 1: Fast daily Linux check (~10 seconds)
-    check-updates:
+  check-updates:
     runs-on: ubuntu-latest
     outputs:
       should_build: ${{ steps.sync.outputs.new_updates }}
