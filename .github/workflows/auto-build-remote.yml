@@ -102,13 +102,13 @@ jobs:
           $exeName = (Get-ChildItem "apps/desktop/release/win-unpacked/*.exe" | Select-Object -First 1).Name
           @"
           [Setup]
-          AppName=Hermes Agent
-          AppVerName=Hermes Agent
+          AppName=Hermes
+          AppVerName=Hermes
           AppVersion=$numVer
           PrivilegesRequired=lowest
           PrivilegesRequiredOverridesAllowed=commandline
-          DefaultDirName={localappdata}\Programs\Hermes Agent
-          DefaultGroupName=Hermes Agent
+          DefaultDirName={localappdata}\Programs\hermes
+          DefaultGroupName=Hermes
           OutputDir=.
           OutputBaseFilename=hermes-desktop-win-x64-$fullVer
           Compression=lzma2
