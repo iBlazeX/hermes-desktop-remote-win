@@ -18,10 +18,18 @@ jobs:
           ref: remote-only
           fetch-depth: 1
 
+      - name: Read pinned pnpm version
+        id: pnpm-ver
+        shell: pwsh
+        run: |
+          $ver = (Get-Content pm/lock.json | ConvertFrom-Json).packages.pnpm.version
+          echo "version=$ver" >> $env:GITHUB_OUTPUT
+
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
         with:
-          version: 12
+          version: ${{ steps.pnpm-ver.outputs.version }}
+
 
 
       - name: Setup Node.js
