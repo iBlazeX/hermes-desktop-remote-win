@@ -58,18 +58,18 @@ jobs:
       - name: Read Hermes & pnpm versions
         id: meta
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          $repo = "NousResearch/hermes-agent"
-          git fetch --tags "https://github.com/NousResearch/hermes-agent.git" --quiet
-          $latestTag = git describe --tags --abbrev=0 2>$null
-          if ($latestTag) {
-            $appVer = $latestTag
-          } else {
+          $appVer = gh release view --repo NousResearch/hermes-agent --json tagName -q .tagName 2>$null
+          if (-not $appVer) {
             $appVer = "v" + (Get-Date -Format "yyyy.MM.dd")
           }
           $pnpmVer = (Get-Content pm/lock.json | ConvertFrom-Json).packages.pnpm.version
           echo "app_version=$appVer" >> $env:GITHUB_OUTPUT
           echo "pnpm_version=$pnpmVer" >> $env:GITHUB_OUTPUT
+
+
 
 
       - name: Setup pnpm
