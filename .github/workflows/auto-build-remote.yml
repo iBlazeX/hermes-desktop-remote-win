@@ -82,9 +82,34 @@ jobs:
         working-directory: apps/desktop
         run: node node_modules/electron/install.js
 
-      - name: Build Windows installer & unpacked app
+      - name: Build unpacked Windows app
         working-directory: apps/desktop
-        run: pnpm exec node scripts/run-electron-builder.mjs --win nsis --publish never
+        run: pnpm run pack
+
+      - name: Build Windows Setup .exe with Inno Setup
+        shell: pwsh
+        run: |
+          $ver = "${{ steps.meta.outputs.app_version }}"
+          $exeName = (Get-ChildItem "apps/desktop/release/win-unpacked/*.exe" | Select-Object -First 1).Name
+          @"
+          [Setup]
+          AppName=Hermes Agent
+          AppVersion=$ver
+          DefaultDirName={autopf}\Hermes Agent
+          DefaultGroupName=Hermes Agent
+          OutputDir=.
+          OutputBaseFilename=windows-x64-setup-$ver
+          Compression=lzma2
+          SolidCompression=yes
+
+          [Files]
+          Source: "apps\desktop\release\win-unpacked\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+
+          [Icons]
+          Name: "{group}\Hermes Agent"; Filename: "{app}\$exeName"
+          Name: "{autodesktop}\Hermes Agent"; Filename: "{app}\$exeName"
+          "@ | Set-Content installer.iss
+          iscc installer.iss
 
       - name: Zip unpacked app
         shell: pwsh
@@ -98,5 +123,5 @@ jobs:
           tag_name: v${{ steps.meta.outputs.app_version }}-build.${{ github.run_number }}
           name: Hermes Desktop ${{ steps.meta.outputs.app_version }}
           files: |
+            windows-x64-setup-${{ steps.meta.outputs.app_version }}.exe
             windows-x64-${{ steps.meta.outputs.app_version }}.zip
-            apps/desktop/release/*.exe
