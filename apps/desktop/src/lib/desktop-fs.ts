@@ -518,8 +518,9 @@ export async function desktopFileDiff(repoRoot: string, filePath: string): Promi
   return git?.fileDiff ? git.fileDiff(repoRoot, filePath) : ''
 }
 
-/** `scope` names whose folders a directory pick browses; another machine's owner gets the
- *  in-app picker over that machine's gateway even in a local window (HADESK-814). */
+/** `scope` names whose folders a directory pick browses. Fork of HADESK-814: this agent works on
+ *  this PC through remote execution, so a directory pick returns a real path from the native
+ *  dialog; the in-app gateway browser only covers hosts with no native picker (browser Webapp). */
 export async function selectDesktopPaths(
   options?: HermesSelectPathsOptions,
   scope?: DesktopFsSessionScope
@@ -528,11 +529,7 @@ export async function selectDesktopPaths(
   const profile = desktopFsProfile()
   const localOptions = profile ? { ...options, profile } : options
 
-  if (!routesToGateway(scope)) {
-    return desktop.selectPaths(localOptions)
-  }
-
-  if (!options?.directories) {
+  if (!routesToGateway(scope) || !options?.directories || hostHas('nativeHostFiles')) {
     return desktop.selectPaths(localOptions)
   }
 

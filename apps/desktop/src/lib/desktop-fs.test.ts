@@ -414,18 +414,19 @@ describe('desktop filesystem facade', () => {
     expect(remoteSelect).not.toHaveBeenCalled()
   })
 
-  it("browses another machine's folders as that machine, even from a local window (HADESK-814)", async () => {
+  it('picks a directory for another machine with the native dialog, while reads still go there (fork of HADESK-814)', async () => {
     const remoteSelect = vi.fn(async () => ['/opt/data/workspace/repo'])
     const scope = { owner: { connectionId: 'box-b', profile: 'work' } }
     $connection.set({ mode: 'local', profile: 'default' } as never)
     setDesktopFsRemotePicker({ selectPaths: remoteSelect })
 
     await expect(desktopDefaultCwd(scope)).resolves.toEqual({ cwd: '/backend/project', branch: 'main' })
-    await expect(selectDesktopPaths({ directories: true }, scope)).resolves.toEqual(['/opt/data/workspace/repo'])
+    await expect(selectDesktopPaths({ directories: true }, scope)).resolves.toEqual(['/local'])
     await readDesktopDir('/opt/data/workspace', scope)
     await createRemoteDir('/opt/data/workspace/new', scope)
 
-    expect(remoteSelect).toHaveBeenCalledWith({ directories: true, multiple: false }, scope)
+    expect(selectPaths).toHaveBeenCalledWith({ directories: true, profile: 'default' })
+    expect(remoteSelect).not.toHaveBeenCalled()
     expect(api).toHaveBeenCalledWith({ connectionId: 'box-b', path: '/api/fs/default-cwd', profile: 'work' })
     expect(api).toHaveBeenCalledWith({
       connectionId: 'box-b',
@@ -443,15 +444,15 @@ describe('desktop filesystem facade', () => {
     expect(readDir).not.toHaveBeenCalled()
   })
 
-  it('limits the remote picker to single-directory selection', async () => {
+  it('picks a remote session directory with the native dialog on an Electron host', async () => {
     const remoteSelect = vi.fn(async () => ['/remote/project'])
     $connection.set({ mode: 'remote' } as never)
     setDesktopFsRemotePicker({ selectPaths: remoteSelect })
 
-    await expect(selectDesktopPaths({ directories: true })).resolves.toEqual(['/remote/project'])
+    await expect(selectDesktopPaths({ directories: true })).resolves.toEqual(['/local'])
 
-    expect(remoteSelect).toHaveBeenCalledWith({ directories: true, multiple: false })
-    expect(selectPaths).not.toHaveBeenCalled()
+    expect(selectPaths).toHaveBeenCalledWith({ directories: true })
+    expect(remoteSelect).not.toHaveBeenCalled()
   })
 
   it('surfaces a missing-file bridge result as a thrown error (not an object)', async () => {
