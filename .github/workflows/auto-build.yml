@@ -1,0 +1,142 @@
+name: Daily Sync & Build Remote Desktop
+
+on:
+  schedule:
+    - cron: '0 0 * * *' # Runs once a day at 00:00 UTC (5:30 AM IST)
+  workflow_dispatch:    # Also lets you trigger manually anytime
+
+permissions:
+  contents: write
+
+jobs:
+  # Job 1: Fast daily Linux check (~10 seconds)
+  check-updates:
+    runs-on: ubuntu-latest
+    outputs:
+      should_build: ${{ steps.sync.outputs.new_updates }}
+    steps:
+      - name: Checkout your fork
+        uses: actions/checkout@v4
+        with:
+          ref: remote-only
+          fetch-depth: 0
+
+      - name: Sync with upstream repo
+        id: sync
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "actions@github.local"
+          
+          git remote add upstream "https://github.com/raizer88/hermes-agent.git"
+          git fetch upstream remote-only
+
+          LOCAL=$(git rev-parse HEAD)
+          REMOTE=$(git rev-parse upstream/remote-only)
+
+          if [ "$LOCAL" != "$REMOTE" ]; then
+            echo "new_updates=true" >> $GITHUB_OUTPUT
+            git merge upstream/remote-only --no-edit
+            git push origin remote-only
+          else
+            echo "new_updates=false" >> $GITHUB_OUTPUT
+          fi
+
+  # Job 2: Only runs on Windows if new commits were synced (or triggered manually)
+  build-windows:
+    needs: check-updates
+    if: needs.check-updates.outputs.should_build == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: windows-latest
+    steps:
+      - name: Checkout updated fork
+        uses: actions/checkout@v4
+        with:
+          ref: remote-only
+          fetch-depth: 1
+
+      - name: Read Hermes & pnpm versions
+        id: meta
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $appVer = gh release view --repo NousResearch/hermes-agent --json tagName -q .tagName 2>$null
+          if (-not $appVer) {
+            $appVer = "v" + (Get-Date -Format "yyyy.MM.dd")
+          }
+          $pnpmVer = (Get-Content pm/lock.json | ConvertFrom-Json).packages.pnpm.version
+          echo "app_version=$appVer" >> $env:GITHUB_OUTPUT
+          echo "pnpm_version=$pnpmVer" >> $env:GITHUB_OUTPUT
+
+
+
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: ${{ steps.meta.outputs.pnpm_version }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Download Electron runtime binary
+        working-directory: apps/desktop
+        run: node node_modules/electron/install.js
+
+      - name: Build unpacked Windows app
+        working-directory: apps/desktop
+        run: pnpm run pack
+
+      - name: Build Windows Installer .exe with Inno Setup (No Admin)
+        shell: pwsh
+        run: |
+          $fullVer = "${{ steps.meta.outputs.app_version }}"
+          $numVer = $fullVer -replace '^v', ''
+          $exeName = (Get-ChildItem "apps/desktop/release/win-unpacked/*.exe" | Select-Object -First 1).Name
+          @"
+          [Setup]
+          AppName=Hermes
+          AppVerName=Hermes
+          AppVersion=$numVer
+          PrivilegesRequired=lowest
+          PrivilegesRequiredOverridesAllowed=commandline
+          DefaultDirName={localappdata}\Programs\hermes
+          DefaultGroupName=Hermes
+          OutputDir=.
+          OutputBaseFilename=hermes-desktop-win-x64-$fullVer
+          Compression=lzma2
+          SolidCompression=yes
+
+          [Messages]
+          SetupWindowTitle=Setup - %1
+
+          [Files]
+          Source: "apps\desktop\release\win-unpacked\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+
+          [Icons]
+          Name: "{group}\Hermes Agent"; Filename: "{app}\$exeName"
+          Name: "{autodesktop}\Hermes Agent"; Filename: "{app}\$exeName"
+          "@ | Set-Content installer.iss
+          iscc installer.iss
+
+      - name: Zip unpacked app
+        shell: pwsh
+        run: |
+          $fullVer = "${{ steps.meta.outputs.app_version }}"
+          Compress-Archive -Path "apps/desktop/release/win-unpacked/*" -DestinationPath "hermes-desktop-win-x64-$fullVer.zip"
+
+      - name: Publish to GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.app_version }}-build.${{ github.run_number }}
+          name: Hermes Desktop ${{ steps.meta.outputs.app_version }}
+          files: |
+            hermes-desktop-win-x64-${{ steps.meta.outputs.app_version }}.exe
+            hermes-desktop-win-x64-${{ steps.meta.outputs.app_version }}.zip
