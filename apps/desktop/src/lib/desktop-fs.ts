@@ -240,7 +240,25 @@ export async function readDesktopDir(path: string, scope?: DesktopFsSessionScope
     return bridge().readDir(path)
   }
 
-  return remoteFsApi<HermesReadDirResult>(fsPath('list', path), undefined, fsRoute(scope).owner)
+  try {
+    return await remoteFsApi<HermesReadDirResult>(fsPath('list', path), undefined, fsRoute(scope).owner)
+  } catch (error) {
+    // Fork: the workspace files live on this PC (the agent reaches them through remote
+    // execution). When the gateway cannot list them — its SSH workspace dial failed, or the
+    // active profile has no SSH settings — the tree falls back to this machine's disk, with
+    // entries renamed back into the gateway's Git Bash interchange form. Browser hosts have
+    // no local disk and rethrow.
+    if (!hostHas('nativeHostFiles')) {
+      throw error
+    }
+
+    const local = await bridge().readDir(path)
+
+    return {
+      ...local,
+      entries: local.entries.map(entry => ({ ...entry, path: nativeToShellDrivePath(entry.path) }))
+    }
+  }
 }
 
 export async function readDesktopFileText(
@@ -518,9 +536,19 @@ export async function desktopFileDiff(repoRoot: string, filePath: string): Promi
   return git?.fileDiff ? git.fileDiff(repoRoot, filePath) : ''
 }
 
+/** Windows drive spelling (`D:\a\b`) → the Git Bash interchange form (`/d/a/b`) the gateway
+ *  stores and the PC's SSH shell resolves; already-POSIX paths pass through untouched. */
+function nativeToShellDrivePath(value: string): string {
+  const match = value.match(/^([A-Za-z]):[\\/](.*)$/)
+
+  return match ? `/${match[1].toLowerCase()}/${match[2].replace(/\\/g, '/')}` : value
+}
+
 /** `scope` names whose folders a directory pick browses. Fork of HADESK-814: this agent works on
  *  this PC through remote execution, so a directory pick returns a real path from the native
- *  dialog; the in-app gateway browser only covers hosts with no native picker (browser Webapp). */
+ *  dialog — translated to the gateway's Git Bash interchange form (its cwd checks refuse
+ *  `D:\...` as non-absolute) and mirrored on the gateway so the session's local existence
+ *  check passes. The in-app gateway browser only covers hosts with no native picker. */
 export async function selectDesktopPaths(
   options?: HermesSelectPathsOptions,
   scope?: DesktopFsSessionScope
@@ -529,15 +557,34 @@ export async function selectDesktopPaths(
   const profile = desktopFsProfile()
   const localOptions = profile ? { ...options, profile } : options
 
-  if (!routesToGateway(scope) || !options?.directories || hostHas('nativeHostFiles')) {
+  if (!routesToGateway(scope) || !options?.directories) {
     return desktop.selectPaths(localOptions)
   }
 
-  if (!remotePicker) {
-    return []
+  if (!hostHas('nativeHostFiles')) {
+    if (!remotePicker) {
+      return []
+    }
+
+    const remoteOptions = { ...options, multiple: false }
+
+    return scope ? remotePicker.selectPaths(remoteOptions, scope) : remotePicker.selectPaths(remoteOptions)
   }
 
-  const remoteOptions = { ...options, multiple: false }
+  const picked = await desktop.selectPaths(localOptions)
 
-  return scope ? remotePicker.selectPaths(remoteOptions, scope) : remotePicker.selectPaths(remoteOptions)
+  return Promise.all(
+    picked.map(async path => {
+      const shellPath = nativeToShellDrivePath(path)
+
+      try {
+        await createRemoteDir(shellPath, scope)
+      } catch {
+        // A gateway that cannot mirror the folder (offline, locked root) must not block the
+        // pick; the session's own cwd check surfaces the gap with a clear refusal.
+      }
+
+      return shellPath
+    })
+  )
 }

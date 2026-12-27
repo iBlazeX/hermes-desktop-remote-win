@@ -414,19 +414,27 @@ describe('desktop filesystem facade', () => {
     expect(remoteSelect).not.toHaveBeenCalled()
   })
 
-  it('picks a directory for another machine with the native dialog, while reads still go there (fork of HADESK-814)', async () => {
+  it('picks a directory for another machine with the native dialog, translated and mirrored (fork of HADESK-814)', async () => {
     const remoteSelect = vi.fn(async () => ['/opt/data/workspace/repo'])
     const scope = { owner: { connectionId: 'box-b', profile: 'work' } }
     $connection.set({ mode: 'local', profile: 'default' } as never)
     setDesktopFsRemotePicker({ selectPaths: remoteSelect })
+    selectPaths.mockResolvedValueOnce(['D:\\Repos\\demo'])
 
     await expect(desktopDefaultCwd(scope)).resolves.toEqual({ cwd: '/backend/project', branch: 'main' })
-    await expect(selectDesktopPaths({ directories: true }, scope)).resolves.toEqual(['/local'])
+    await expect(selectDesktopPaths({ directories: true }, scope)).resolves.toEqual(['/d/Repos/demo'])
     await readDesktopDir('/opt/data/workspace', scope)
     await createRemoteDir('/opt/data/workspace/new', scope)
 
     expect(selectPaths).toHaveBeenCalledWith({ directories: true, profile: 'default' })
     expect(remoteSelect).not.toHaveBeenCalled()
+    expect(api).toHaveBeenCalledWith({
+      body: { path: '/d/Repos/demo' },
+      connectionId: 'box-b',
+      method: 'POST',
+      path: '/api/files/mkdir',
+      profile: 'work'
+    })
     expect(api).toHaveBeenCalledWith({ connectionId: 'box-b', path: '/api/fs/default-cwd', profile: 'work' })
     expect(api).toHaveBeenCalledWith({
       connectionId: 'box-b',
@@ -453,6 +461,19 @@ describe('desktop filesystem facade', () => {
 
     expect(selectPaths).toHaveBeenCalledWith({ directories: true })
     expect(remoteSelect).not.toHaveBeenCalled()
+  })
+
+  it('falls back to this machine when the gateway cannot list a remote directory', async () => {
+    $connection.set({ mode: 'remote' } as never)
+    api.mockRejectedValueOnce(new Error('SSH workspace is unavailable'))
+    readDir.mockResolvedValueOnce({
+      entries: [{ name: 'demo', path: 'D:\\Repos\\demo', isDirectory: true }]
+    })
+
+    await expect(readDesktopDir('/d/Repos')).resolves.toEqual({
+      entries: [{ name: 'demo', path: '/d/Repos/demo', isDirectory: true }]
+    })
+    expect(readDir).toHaveBeenCalledWith('/d/Repos')
   })
 
   it('surfaces a missing-file bridge result as a thrown error (not an object)', async () => {
