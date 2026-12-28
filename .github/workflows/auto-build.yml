@@ -128,8 +128,7 @@ jobs:
 
       - name: Zip unpacked app
         shell: pwsh
-        run: |
-          Compress-Archive -Path "apps/desktop/release/win-unpacked/*" -DestinationPath "hermes-desktop-win-x64-${{ steps.meta.outputs.app_version }}-portable.zip"
+        run: Compress-Archive -Path "apps/desktop/release/win-unpacked/*" -DestinationPath "hermes-desktop-win-x64-${{ steps.meta.outputs.app_version }}-portable.zip"
 
       - name: Publish to GitHub Releases
         uses: softprops/action-gh-release@v2
